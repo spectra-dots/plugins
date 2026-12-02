@@ -12,5 +12,17 @@
   "panel.cli_missing": "CLI spectra-dots introuvable dans ~/.local/bin (voir le README de spectra-dots).",
   "snippets.copied": "Copié dans le presse-papiers",
   "snippets.empty": "Aucun snippet",
-  "snippets.empty_hint": "Ajoute des snippets dans Réglages > Plugins > Spectra"
+  "snippets.empty_hint": "Ajoute des snippets dans Réglages > Plugins > Spectra",
+  "menus.title": "Menus de touches (Mod+A, Mod+D)",
+  "menus.apps": "Menu apps (Mod+A)",
+  "menus.scratch": "Menu scratchpads (Mod+D)",
+  "menus.key": "Touche",
+  "menus.command": "Commande",
+  "menus.floating": "Ouvrir en flottant",
+  "menus.add": "Ajouter",
+  "menus.remove": "Supprimer (user.toml)",
+  "menus.new_pad": "Nouveau scratchpad…",
+  "menus.pad_name": "Nom",
+  "menus.app_id": "App id (optionnel, voir umbriel windows)",
+  "menus.unavailable": "Impossible de lire les menus : Umbriel tourne-t-il et la CLI spectra-dots est-elle à jour ?"
 }
