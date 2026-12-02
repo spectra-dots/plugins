@@ -39,5 +39,8 @@
   "snippets.edit": "Edit snippets",
   "snippets.launcher_hint": "Launcher: type /s then a name.",
   "menus.from_profile": "From the keymap profile: replace it by adding the same key",
-  "menus.hint2": "Only keys from user.toml can be removed; profile keys (lock) are replaced by adding the same key."
+  "menus.hint2": "Only keys from user.toml can be removed; profile keys (lock) are replaced by adding the same key.",
+  "keyboard.menus": "Key menus",
+  "keyboard.notify": "Show a notification when a key menu opens",
+  "keyboard.notify_hint": "Menus still close by themselves after 3 s. Stored in ~/.config/spectra-dots/user.toml."
 }

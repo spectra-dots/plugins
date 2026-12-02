@@ -202,6 +202,22 @@ local function keyboardTab()
       end),
     }))
   end
+  local notify = not (status and status.settings and status.settings["menus.notify"] == false)
+  table.insert(items, group(noctalia.tr("keyboard.menus"), {
+    ui.row({ gap = 10, align = "center" }, {
+      ui.toggle({
+        key = "notify-" .. tostring(notify),
+        checked = notify,
+        enabled = busy == nil and status ~= nil,
+        onChange = function(v)
+          local on = (v == true or v == "true")
+          run({ CLI, "config", "set", "menus.notify", on and "on" or "off" }, noctalia.tr("keyboard.menus"))
+        end,
+      }),
+      ui.label({ text = noctalia.tr("keyboard.notify") }),
+    }),
+    hint(noctalia.tr("keyboard.notify_hint")),
+  }))
   table.insert(items, group(noctalia.tr("keyboard.references"), {
     ui.row({ gap = 6 }, {
       ui.button({

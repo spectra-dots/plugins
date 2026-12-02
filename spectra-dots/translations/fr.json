@@ -39,5 +39,8 @@
   "snippets.edit": "Modifier les snippets",
   "snippets.launcher_hint": "Lanceur : tape /s puis un nom.",
   "menus.from_profile": "Vient du profil de raccourcis : ajoute la même touche pour la remplacer",
-  "menus.hint2": "Seules les touches de user.toml se suppriment ; celles du profil (cadenas) se remplacent en ajoutant la même touche."
+  "menus.hint2": "Seules les touches de user.toml se suppriment ; celles du profil (cadenas) se remplacent en ajoutant la même touche.",
+  "keyboard.menus": "Menus de touches",
+  "keyboard.notify": "Afficher une notification à l'ouverture d'un menu",
+  "keyboard.notify_hint": "Les menus se referment toujours seuls après 3 s. Réglage enregistré dans ~/.config/spectra-dots/user.toml."
 }
