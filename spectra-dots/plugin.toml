@@ -30,13 +30,15 @@ default = {}
 id = "button"
 entry = "widget.luau"
 
-# Control center panel.
+# Control center: a centered floating window (users can still change the
+# placement in Settings > Plugins).
 [[panel]]
 id = "center"
 entry = "panel.luau"
-width = 440
-height = "content"
-max_height = 720
+width = 900
+height = 620
+placement = "floating"
+position = "center"
 
 # Launcher provider: type /s, then a snippet name (Noctalia adds the "/").
 [[launcher_provider]]

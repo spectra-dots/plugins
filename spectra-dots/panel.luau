@@ -1,8 +1,9 @@
--- spectra-dots control center panel.
+-- spectra-dots control center: a centered floating window with a sidebar.
 --
--- Sections: workspace layout (Umbriel), palette variant, theme and keymap
--- profile (spectra-dots CLI), key menu slots (Mod+A apps, Mod+D scratchpads,
--- stored in ~/.config/umbriel/user.toml), text snippets (plugin setting).
+-- Tabs: appearance (workspace layout, palette variant, theme), keyboard
+-- (keymap profile, keybind references), menus (Mod+A apps and Mod+D
+-- scratchpads slots, stored in ~/.config/umbriel/user.toml) and snippets
+-- (plugin setting).
 -- State comes from `spectra-dots status --json`, `spectra-dots slot list --json`
 -- and `umbriel workspaces --json`; every change goes through the same commands
 -- as the keybinds and the CLI.
@@ -22,10 +23,24 @@ local slots = nil -- decoded `spectra-dots slot list --json`
 local busy = nil -- label of the running action, if any
 local errorText = nil
 
--- Menu editor (collapsed by default) and its form fields. Inputs are
--- uncontrolled (the host keeps their text): bumping `formGen` gives them new
--- keys, so they are rebuilt empty after a submit.
-local showMenus = false
+local TABS = {
+  { id = "appearance", glyph = "palette" },
+  { id = "keyboard", glyph = "keyboard" },
+  { id = "menus", glyph = "menu-2" },
+  { id = "snippets", glyph = "clipboard-text" },
+}
+local tab = "appearance"
+
+-- Fixed sizes (logical px): the window is 900 wide, minus padding, sidebar and
+-- gaps. Flex growth does not give buttons room for their text, so grids use
+-- explicit widths.
+local SIDEBAR_W = 190
+local CONTENT_W = 620
+local COLUMN_W = 290 -- each of the two menu editors (room left for the scrollbar)
+local GAP = 6
+
+-- Menu editor form. Inputs are uncontrolled (the host keeps their text):
+-- bumping `formGen` gives them new keys, so they are rebuilt empty after a submit.
 local formGen = 0
 local form = {
   appKey = "",
@@ -100,8 +115,14 @@ local function heading(text)
   return ui.label({ text = text, fontSize = 13, color = "primary" })
 end
 
--- Buttons laid out in rows of `perRow`, the current value highlighted.
-local function choices(prefix, values, current, perRow, onPick, glyphs)
+local function hint(text)
+  return ui.label({ text = text, fontSize = 11, maxLines = 3 })
+end
+
+-- Buttons laid out in a grid of `perRow` columns over `total` px, the current
+-- value highlighted.
+local function choices(prefix, values, current, perRow, onPick, glyphs, total)
+  local width = math.floor(((total or CONTENT_W) - GAP * (perRow - 1)) / perRow)
   local rows = {}
   local row = {}
   for i, value in ipairs(values) do
@@ -111,7 +132,7 @@ local function choices(prefix, values, current, perRow, onPick, glyphs)
       glyph = glyphs and glyphs[value] or nil,
       variant = (value == current) and "primary" or "ghost",
       enabled = busy == nil,
-      flexGrow = 1,
+      width = width,
       onClick = function()
         if value ~= current then
           onPick(value)
@@ -119,78 +140,116 @@ local function choices(prefix, values, current, perRow, onPick, glyphs)
       end,
     }))
     if #row == perRow or i == #values then
-      table.insert(rows, ui.row({ gap = 6 }, row))
+      table.insert(rows, ui.row({ gap = GAP }, row))
       row = {}
     end
   end
   return ui.column({ gap = 6 }, rows)
 end
 
-local function layoutSection()
-  return ui.column({ gap = 6 }, {
-    heading(noctalia.tr("panel.layout")),
-    choices("layout", LAYOUTS, layout, 2, function(mode)
-      run({ "umbriel", "msg", "workspace-set-layout", mode }, noctalia.tr("panel.layout"))
-    end, LAYOUT_GLYPHS),
-  })
-end
-
-local function paletteSection()
-  local variants = status and status.palette and status.palette.variants or {}
-  if #variants == 0 then
-    return nil
+local function group(title, children)
+  local items = { heading(title) }
+  for _, child in ipairs(children) do
+    table.insert(items, child)
   end
-  return ui.column({ gap = 6 }, {
-    heading(noctalia.tr("panel.palette")),
-    choices("palette", variants, status.palette.current, 2, function(v)
-      run({ CLI, "palette", "set", v }, noctalia.tr("panel.palette"))
-    end),
-  })
+  return ui.column({ gap = 8 }, items)
 end
 
-local function themeSection()
+-- Appearance ---------------------------------------------------------------
+
+local function appearanceTab()
+  local items = {
+    group(noctalia.tr("panel.layout"), {
+      choices("layout", LAYOUTS, layout, 4, function(mode)
+        run({ "umbriel", "msg", "workspace-set-layout", mode }, noctalia.tr("panel.layout"))
+      end, LAYOUT_GLYPHS),
+    }),
+  }
+  local variants = status and status.palette and status.palette.variants or {}
+  if #variants > 0 then
+    table.insert(items, group(noctalia.tr("panel.palette"), {
+      choices("palette", variants, status.palette.current, 3, function(v)
+        run({ CLI, "palette", "set", v }, noctalia.tr("panel.palette"))
+      end),
+    }))
+  end
   local ids = {}
   for _, t in ipairs(status and status.theme and status.theme.installed or {}) do
     if t.valid then
       table.insert(ids, t.id)
     end
   end
-  if #ids == 0 then
-    return nil
+  if #ids > 0 then
+    table.insert(items, group(noctalia.tr("panel.theme"), {
+      choices("theme", ids, status.theme.current, 3, function(id)
+        run({ CLI, "theme", "apply", id }, noctalia.tr("panel.theme"))
+      end),
+      hint(noctalia.tr("panel.theme_hint")),
+    }))
   end
-  return ui.column({ gap = 6 }, {
-    heading(noctalia.tr("panel.theme")),
-    choices("theme", ids, status.theme.current, 2, function(id)
-      run({ CLI, "theme", "apply", id }, noctalia.tr("panel.theme"))
-    end),
-  })
+  return ui.column({ gap = 18 }, items)
 end
 
-local function keymapSection()
+-- Keyboard -----------------------------------------------------------------
+
+local function keyboardTab()
+  local items = {}
   local profiles = status and status.keymap and status.keymap.profiles or {}
-  if #profiles == 0 then
-    return nil
+  if #profiles > 0 then
+    table.insert(items, group(noctalia.tr("panel.keymap"), {
+      choices("keymap", profiles, status.keymap.current, 3, function(name)
+        run({ CLI, "keymap", "apply", name }, noctalia.tr("panel.keymap"))
+      end),
+    }))
   end
-  return ui.column({ gap = 6 }, {
-    heading(noctalia.tr("panel.keymap")),
-    choices("keymap", profiles, status.keymap.current, 2, function(name)
-      run({ CLI, "keymap", "apply", name }, noctalia.tr("panel.keymap"))
-    end),
-  })
+  table.insert(items, group(noctalia.tr("keyboard.references"), {
+    ui.row({ gap = 6 }, {
+      ui.button({
+        text = noctalia.tr("keyboard.full"),
+        glyph = "list-details",
+        variant = "secondary",
+        width = math.floor((CONTENT_W - GAP) / 2),
+        onClick = function()
+          panel.close()
+          noctalia.runAsync({
+            "foot", "--app-id", "spectra-keys", "-e", "sh", "-c",
+            CLI .. " keys | fzf --ansi --no-sort --reverse --prompt 'keys> ' || " .. CLI .. " keys | less -R",
+          })
+        end,
+      }),
+      ui.button({
+        text = noctalia.tr("keyboard.cheatsheet"),
+        glyph = "keyboard",
+        variant = "secondary",
+        width = math.floor((CONTENT_W - GAP) / 2),
+        onClick = function()
+          panel.close()
+          noctalia.runAsync({ "umbriel", "msg", "cheatsheet-toggle" })
+        end,
+      }),
+    }),
+    hint(noctalia.tr("keyboard.hint")),
+  }))
+  return ui.column({ gap = 18 }, items)
 end
 
--- One existing slot: key, action, and a remove button for user.toml slots.
+-- Menus --------------------------------------------------------------------
+
+-- One existing slot. The first button removes a user.toml slot; slots from
+-- the keymap profile show a disabled lock instead, so every row lines up.
 local function slotRow(menu, slot)
+  local removable = slot.user == true
   return ui.row({ gap = 8, align = "center" }, {
-    ui.label({ text = slot.key, width = 64, color = "primary" }),
-    ui.label({ text = slot.action, flexGrow = 1, maxLines = 1, fontSize = 12 }),
     ui.button({
-      glyph = "x",
+      glyph = removable and "x" or "lock",
       variant = "ghost",
-      visible = slot.user == true,
-      enabled = busy == nil,
-      tooltip = noctalia.tr("menus.remove"),
+      controlSize = "sm",
+      enabled = removable and busy == nil,
+      tooltip = noctalia.tr(removable and "menus.remove" or "menus.from_profile"),
       onClick = function()
+        if not removable then
+          return
+        end
         local argv = { CLI, "slot", "remove", menu, slot.key }
         if menu == "scratch" then
           -- Drop the scratchpad itself when no other keybind uses it.
@@ -199,13 +258,14 @@ local function slotRow(menu, slot)
         run(argv, noctalia.tr("menus.title"))
       end,
     }),
+    ui.label({ text = slot.key, width = 56, color = "primary" }),
+    ui.label({ text = slot.action, maxLines = 1, fontSize = 12 }),
   })
 end
 
 local function slotList(menu)
   local rows = {}
-  local list = slots and slots.menus and slots.menus[menu] or {}
-  for _, slot in ipairs(list) do
+  for _, slot in ipairs(slots and slots.menus and slots.menus[menu] or {}) do
     table.insert(rows, slotRow(menu, slot))
   end
   return ui.column({ gap = 2 }, rows)
@@ -217,8 +277,7 @@ local function input(field, placeholder, width)
     key = field .. "-" .. formGen,
     value = form[field],
     placeholder = placeholder,
-    width = width,
-    flexGrow = (width == nil) and 1 or nil,
+    width = width or COLUMN_W,
     onChange = function(text)
       form[field] = text
     end,
@@ -227,6 +286,7 @@ end
 
 local function addButton(onClick)
   return ui.button({
+    width = 110,
     text = noctalia.tr("menus.add"),
     glyph = "plus",
     variant = "primary",
@@ -236,12 +296,12 @@ local function addButton(onClick)
 end
 
 local function appsEditor()
-  return ui.column({ gap = 6 }, {
-    ui.label({ text = noctalia.tr("menus.apps"), fontSize = 12 }),
+  return ui.column({ gap = 8, width = COLUMN_W }, {
+    heading(noctalia.tr("menus.apps")),
     slotList("apps"),
     ui.row({ gap = 6, align = "center" }, {
       input("appKey", noctalia.tr("menus.key"), 64),
-      input("appCmd", noctalia.tr("menus.command")),
+      input("appCmd", noctalia.tr("menus.command"), COLUMN_W - 64 - GAP),
     }),
     ui.row({ gap = 6, align = "center" }, {
       ui.toggle({
@@ -250,7 +310,7 @@ local function appsEditor()
           form.appFloating = (v == "true")
         end,
       }),
-      ui.label({ text = noctalia.tr("menus.floating"), flexGrow = 1, fontSize = 12 }),
+      ui.label({ text = noctalia.tr("menus.floating"), width = COLUMN_W - 200, fontSize = 12 }),
       addButton(function()
         local argv = { CLI, "slot", "set-app", form.appKey, form.appCmd }
         if form.appFloating then
@@ -271,28 +331,29 @@ local function scratchEditor()
     table.insert(options, name)
   end
   table.insert(options, NEW)
-  if form.padChoice == nil then
+  if form.padChoice == nil or not table.find(options, form.padChoice) then
     form.padChoice = options[1]
   end
   local isNew = form.padChoice == NEW
   local items = {
-    ui.label({ text = noctalia.tr("menus.scratch"), fontSize = 12 }),
+    heading(noctalia.tr("menus.scratch")),
     slotList("scratch"),
     choices("pad", options, form.padChoice, 3, function(name)
       form.padChoice = name
       render()
-    end),
-    ui.row({ gap = 6, align = "center" }, {
+    end, nil, COLUMN_W),
+    ui.row({ gap = GAP, align = "center" }, {
       input("padKey", noctalia.tr("menus.key"), 64),
-      isNew and input("padName", noctalia.tr("menus.pad_name")) or ui.label({ text = "", flexGrow = 1 }),
+      isNew and input("padName", noctalia.tr("menus.pad_name"), COLUMN_W - 64 - GAP)
+        or ui.label({ text = "", width = COLUMN_W - 64 - GAP }),
     }),
   }
   if isNew then
     table.insert(items, input("padSpawn", noctalia.tr("menus.command")))
     table.insert(items, input("padAppId", noctalia.tr("menus.app_id")))
   end
-  table.insert(items, ui.row({ gap = 6 }, {
-    ui.label({ text = "", flexGrow = 1 }),
+  table.insert(items, ui.row({ gap = GAP }, {
+    ui.label({ text = "", width = COLUMN_W - 110 - GAP }),
     addButton(function()
       local argv
       if isNew then
@@ -309,92 +370,129 @@ local function scratchEditor()
       run(argv, noctalia.tr("menus.title"))
     end),
   }))
-  return ui.column({ gap = 6 }, items)
+  return ui.column({ gap = 8, width = COLUMN_W }, items)
 end
 
-local function menusSection()
-  local header = ui.button({
-    text = noctalia.tr("menus.title"),
-    glyph = showMenus and "chevron-down" or "chevron-right",
-    variant = "ghost",
-    onClick = function()
-      showMenus = not showMenus
-      render()
-    end,
-  })
-  if not showMenus then
-    return header
-  end
+local function menusTab()
   if slots == nil then
-    return ui.column({ gap = 6 }, {
-      header,
-      ui.label({ text = noctalia.tr("menus.unavailable"), maxLines = 3 }),
-    })
+    return hint(noctalia.tr("menus.unavailable"))
   end
-  return ui.column({ gap = 10 }, { header, appsEditor(), scratchEditor() })
+  return ui.column({ gap = 10 }, {
+    ui.row({ gap = 20 }, { appsEditor(), scratchEditor() }),
+    -- Labels hug their text (no wrapping at a given width): one label per line.
+    hint(noctalia.tr("menus.hint")),
+    hint(noctalia.tr("menus.hint2")),
+  })
 end
 
-local function snippetsSection()
+-- Snippets -----------------------------------------------------------------
+
+local function preview(text)
+  local line = string.gsub(text, "%s+", " ")
+  if #line > 90 then
+    line = string.sub(line, 1, 87) .. "..."
+  end
+  return line
+end
+
+local function snippetsTab()
   local map = noctalia.getConfig("snippets") or {}
   local names = {}
   for name in pairs(map) do
     table.insert(names, name)
   end
   table.sort(names)
-  local items = { heading(noctalia.tr("panel.snippets")) }
-  if #names == 0 then
-    table.insert(items, ui.button({
-      text = noctalia.tr("snippets.empty_hint"),
-      glyph = "settings",
-      variant = "ghost",
-      onClick = function()
-        noctalia.openSettings()
-      end,
-    }))
-  end
+  local rows = {}
   for _, name in ipairs(names) do
+    table.insert(rows, ui.row({ gap = 8, align = "center" }, {
+      ui.label({ text = name, width = 160, color = "primary", maxLines = 1 }),
+      ui.label({ text = preview(map[name]), width = CONTENT_W - 160 - 16 - 36, maxLines = 1, fontSize = 12 }),
+      ui.button({
+        glyph = "copy",
+        variant = "ghost",
+        tooltip = noctalia.tr("snippets.copy"),
+        onClick = function()
+          if noctalia.copyToClipboard(map[name], "text/plain") then
+            noctalia.notify(noctalia.tr("snippets.copied"), name)
+            panel.close()
+          end
+        end,
+      }),
+    }))
+  end
+  if #rows == 0 then
+    table.insert(rows, hint(noctalia.tr("snippets.empty")))
+  end
+  return ui.column({ gap = 10 }, {
+    ui.column({ gap = 4 }, rows),
+    ui.row({ gap = 8, align = "center" }, {
+      ui.label({ text = noctalia.tr("snippets.launcher_hint"), fontSize = 11, width = CONTENT_W - 200 }),
+      ui.button({
+        text = noctalia.tr("snippets.edit"),
+        glyph = "settings",
+        variant = "secondary",
+        onClick = function()
+          noctalia.openSettings()
+        end,
+      }),
+    }),
+  })
+end
+
+-- Window -------------------------------------------------------------------
+
+local TAB_VIEWS = {
+  appearance = appearanceTab,
+  keyboard = keyboardTab,
+  menus = menusTab,
+  snippets = snippetsTab,
+}
+
+local function sidebar()
+  local items = {}
+  for _, t in ipairs(TABS) do
     table.insert(items, ui.button({
-      key = "snippet-" .. name,
-      text = name,
-      glyph = "clipboard-text",
-      variant = "ghost",
-      tooltip = map[name],
+      key = "tab-" .. t.id,
+      text = noctalia.tr("tab." .. t.id),
+      glyph = t.glyph,
+      variant = (t.id == tab) and "primary" or "ghost",
       onClick = function()
-        if noctalia.copyToClipboard(map[name], "text/plain") then
-          noctalia.notify(noctalia.tr("snippets.copied"), name)
-          panel.close()
-        end
+        tab = t.id
+        render()
       end,
     }))
   end
-  return ui.column({ gap = 4 }, items)
+  return ui.column({ gap = 4, width = SIDEBAR_W }, items)
 end
 
 render = function()
-  local sections = {
-    ui.row({ gap = 8, align = "center" }, {
-      ui.glyph({ name = "adjustments-horizontal" }),
-      ui.label({ text = "Spectra", fontSize = 16, flexGrow = 1 }),
-      ui.label({ text = busy and noctalia.tr("panel.busy", { action = busy }) or "", fontSize = 11 }),
-    }),
-  }
+  local status_line = ""
+  if busy then
+    status_line = noctalia.tr("panel.busy", { action = busy })
+  elseif status and status.theme and status.theme.current then
+    status_line = status.theme.current
+  end
+  local content = { TAB_VIEWS[tab]() }
   if errorText ~= nil then
-    table.insert(sections, ui.label({ text = errorText, color = "error", maxLines = 3 }))
+    table.insert(content, 1, ui.label({ text = errorText, color = "error", maxLines = 3 }))
   end
-  for _, section in ipairs({
-    layoutSection(),
-    paletteSection(),
-    themeSection(),
-    keymapSection(),
-    menusSection(),
-    snippetsSection(),
-  }) do
-    if section ~= nil then
-      table.insert(sections, section)
-    end
-  end
-  panel.render(ui.scroll({ flexGrow = 1 }, {
-    ui.column({ gap = 14, padding = 14 }, sections),
+  panel.render(ui.column({ gap = 14, padding = 18, flexGrow = 1 }, {
+    ui.row({ gap = 10, align = "center" }, {
+      ui.glyph({ name = "adjustments-horizontal" }),
+      ui.label({ text = "Spectra", fontSize = 18, flexGrow = 1 }),
+      ui.label({ text = status_line, fontSize = 12 }),
+      ui.button({
+        glyph = "x",
+        variant = "ghost",
+        onClick = function()
+          panel.close()
+        end,
+      }),
+    }),
+    ui.row({ gap = 18, flexGrow = 1 }, {
+      sidebar(),
+      ui.scroll({ flexGrow = 1 }, { ui.column({ gap = 14, width = CONTENT_W }, content) }),
+    }),
   }))
 end
 
