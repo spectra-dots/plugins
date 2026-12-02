@@ -1,0 +1,16 @@
+{
+  "settings.snippets.label": "Snippets",
+  "settings.snippets.description": "Textes copiés dans le presse-papiers depuis le panneau Spectra ou le lanceur (taper /s). Nom à gauche, texte à droite.",
+  "widget.tooltip": "Spectra : disposition, palette, thème, raccourcis, snippets",
+  "panel.layout": "Disposition du workspace",
+  "panel.palette": "Variante de palette",
+  "panel.theme": "Thème",
+  "panel.keymap": "Profil de raccourcis",
+  "panel.snippets": "Snippets",
+  "panel.busy": "{action}…",
+  "panel.failed": "{action} : échec",
+  "panel.cli_missing": "CLI spectra-dots introuvable dans ~/.local/bin (voir le README de spectra-dots).",
+  "snippets.copied": "Copié dans le presse-papiers",
+  "snippets.empty": "Aucun snippet",
+  "snippets.empty_hint": "Ajoute des snippets dans Réglages > Plugins > Spectra"
+}

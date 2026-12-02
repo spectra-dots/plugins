@@ -1,0 +1,15 @@
+# spectra-dots Noctalia plugin source.
+# Add it with: noctalia msg plugins source add spectra-dots path <repo>/plugins
+# Reference: https://docs.noctalia.dev/noctalia/v5.6.0/plugins/development/workflow/
+
+[[plugin]]
+id = "spectra-dots/spectra-dots"
+name = "Spectra"
+version = "0.1.0"
+plugin_api = 42
+author = "spectra-dots"
+license = "TBD"
+icon = "adjustments-horizontal"
+description = "spectra-dots control center: workspace layout, palette variant, theme, keymap profile and text snippets."
+tags = ["spectra-dots", "umbriel", "theme", "layout", "snippets"]
+dependencies = ["spectra-dots", "umbriel"]

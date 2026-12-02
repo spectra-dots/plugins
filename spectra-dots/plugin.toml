@@ -1,0 +1,46 @@
+# spectra-dots — Noctalia plugin manifest
+# Reference: https://docs.noctalia.dev/noctalia/v5.6.0/plugins/development/manifest/
+#
+# plugin_api 42: argv form of runAsync (24) and panel height = "content" (42).
+
+id = "spectra-dots/spectra-dots"
+name = "Spectra"
+version = "0.1.0"
+plugin_api = 42
+author = "spectra-dots"
+license = "TBD"
+icon = "adjustments-horizontal"
+description = "spectra-dots control center: workspace layout, palette variant, theme, keymap profile and text snippets."
+tags = ["spectra-dots", "umbriel", "theme", "layout", "snippets"]
+# The spectra-dots CLI (~/.local/bin/spectra-dots) and the Umbriel compositor.
+dependencies = ["spectra-dots", "umbriel"]
+
+# Text snippets: name -> text, shared by the panel and the launcher provider.
+[[setting]]
+key = "snippets"
+type = "string_map"
+label_key = "settings.snippets.label"
+description_key = "settings.snippets.description"
+default = {}
+
+# Entry ids are unique across all entry kinds of a plugin.
+
+# Bar button opening the control center.
+[[widget]]
+id = "button"
+entry = "widget.luau"
+
+# Control center panel.
+[[panel]]
+id = "center"
+entry = "panel.luau"
+width = 440
+height = "content"
+max_height = 720
+
+# Launcher provider: type /s, then a snippet name (Noctalia adds the "/").
+[[launcher_provider]]
+id = "snippets"
+entry = "snippets.luau"
+prefix = "s"
+glyph = "clipboard-text"

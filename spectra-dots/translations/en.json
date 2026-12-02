@@ -1,0 +1,16 @@
+{
+  "settings.snippets.label": "Snippets",
+  "settings.snippets.description": "Texts copied to the clipboard from the Spectra panel or the launcher (type /s). Name on the left, text on the right.",
+  "widget.tooltip": "Spectra: layout, palette, theme, keymap, snippets",
+  "panel.layout": "Workspace layout",
+  "panel.palette": "Palette variant",
+  "panel.theme": "Theme",
+  "panel.keymap": "Keymap profile",
+  "panel.snippets": "Snippets",
+  "panel.busy": "{action}...",
+  "panel.failed": "{action}: failed",
+  "panel.cli_missing": "spectra-dots CLI not found in ~/.local/bin (see the spectra-dots README).",
+  "snippets.copied": "Copied to the clipboard",
+  "snippets.empty": "No snippet yet",
+  "snippets.empty_hint": "Add snippets in Settings > Plugins > Spectra"
+}
