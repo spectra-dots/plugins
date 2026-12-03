@@ -2,11 +2,11 @@
 --
 -- Tabs: appearance (workspace layout, palette variant, theme), keyboard
 -- (keymap profile, keybind references), menus (Mod+A apps and Mod+D
--- scratchpads slots, stored in ~/.config/umbriel/user.toml) and snippets
--- (plugin setting).
--- State comes from `spectra-dots status --json`, `spectra-dots slot list --json`
--- and `umbriel workspaces --json`; every change goes through the same commands
--- as the keybinds and the CLI.
+-- scratchpads slots, stored in ~/.config/umbriel/user.toml), apps (optional
+-- app theming, `spectra-dots apps`) and snippets (plugin setting).
+-- State comes from `spectra-dots status --json`, `spectra-dots slot list --json`,
+-- `spectra-dots apps list --json` and `umbriel workspaces --json`; every change
+-- goes through the same commands as the keybinds and the CLI.
 
 local CLI = noctalia.expandPath("~/.local/bin/spectra-dots")
 local LAYOUTS = { "scrolling", "dwindle", "master", "stacking" }
@@ -20,6 +20,7 @@ local LAYOUT_GLYPHS = {
 local status = nil -- decoded `spectra-dots status --json`
 local layout = nil -- layout of the focused workspace
 local slots = nil -- decoded `spectra-dots slot list --json`
+local apps = nil -- decoded `spectra-dots apps list --json`
 local busy = nil -- label of the running action, if any
 local errorText = nil
 
@@ -27,6 +28,7 @@ local TABS = {
   { id = "appearance", glyph = "palette" },
   { id = "keyboard", glyph = "keyboard" },
   { id = "menus", glyph = "menu-2" },
+  { id = "apps", glyph = "apps" },
   { id = "snippets", glyph = "clipboard-text" },
 }
 local tab = "appearance"
@@ -79,6 +81,10 @@ local function refresh()
   end)
   noctalia.runAsync({ CLI, "slot", "list", "--json" }, function(result)
     slots = (result.exitCode == 0) and decode(result.stdout) or nil
+    render()
+  end)
+  noctalia.runAsync({ CLI, "apps", "list", "--json" }, function(result)
+    apps = (result.exitCode == 0) and decode(result.stdout) or nil
     render()
   end)
   noctalia.runAsync({ "umbriel", "workspaces", "--json" }, function(result)
@@ -401,6 +407,88 @@ local function menusTab()
   })
 end
 
+-- Apps ---------------------------------------------------------------------
+
+-- Translated one-time setup for a catalog app, the CLI text otherwise.
+local function setupText(app)
+  local key = "apps.setup." .. app.name
+  local text = noctalia.tr(key)
+  if text == key or text == "" then
+    return app.setup or ""
+  end
+  return text
+end
+
+local function appRow(app)
+  local on = app.enabled == true
+  local items = {
+    ui.toggle({
+      key = "app-" .. app.name .. "-" .. tostring(on),
+      checked = on,
+      enabled = busy == nil,
+      onChange = function(v)
+        local want = (v == true or v == "true")
+        if want ~= on then
+          run({ CLI, "apps", want and "enable" or "disable", app.name }, noctalia.tr("tab.apps"))
+        end
+      end,
+    }),
+    ui.label({ text = app.name, width = 110, color = app.installed and "primary" or nil }),
+    ui.label({
+      text = noctalia.tr(app.installed and "apps.installed" or "apps.missing"),
+      width = 90,
+      fontSize = 11,
+    }),
+  }
+  local setup = setupText(app)
+  if on and setup ~= "" then
+    table.insert(items, ui.label({ text = setup, fontSize = 11, maxLines = 1, width = CONTENT_W - 300 }))
+  end
+  return ui.row({ gap = 10, align = "center" }, items)
+end
+
+local function appsTab()
+  if apps == nil then
+    return hint(noctalia.tr("apps.unavailable"))
+  end
+  -- Installed apps first, then the others, each group in catalog order.
+  local installedRows, otherRows = {}, {}
+  for _, app in ipairs(apps.apps or {}) do
+    table.insert(app.installed and installedRows or otherRows, appRow(app))
+  end
+  local items = {
+    group(noctalia.tr("apps.title"), { ui.column({ gap = 4 }, installedRows) }),
+  }
+  if #otherRows > 0 then
+    table.insert(items, group(noctalia.tr("apps.others"), { ui.column({ gap = 4 }, otherRows) }))
+  end
+  local extra = {}
+  for _, e in ipairs(apps.extra or {}) do
+    table.insert(extra, ui.row({ gap = 10, align = "center" }, {
+      ui.button({
+        glyph = "x",
+        variant = "ghost",
+        controlSize = "sm",
+        enabled = busy == nil,
+        tooltip = noctalia.tr("apps.disable"),
+        onClick = function()
+          run({ CLI, "apps", "disable", e.name }, noctalia.tr("tab.apps"))
+        end,
+      }),
+      ui.label({ text = e.name, color = e.valid and "primary" or "error" }),
+    }))
+  end
+  if #extra > 0 then
+    table.insert(items, group(noctalia.tr("apps.extra"), { ui.column({ gap = 4 }, extra) }))
+  end
+  table.insert(items, ui.column({ gap = 2 }, {
+    hint(noctalia.tr("apps.hint_core")),
+    hint(noctalia.tr("apps.hint_setup")),
+    hint(noctalia.tr("apps.hint_more")),
+  }))
+  return ui.column({ gap = 18 }, items)
+end
+
 -- Snippets -----------------------------------------------------------------
 
 local function preview(text)
@@ -461,6 +549,7 @@ local TAB_VIEWS = {
   appearance = appearanceTab,
   keyboard = keyboardTab,
   menus = menusTab,
+  apps = appsTab,
   snippets = snippetsTab,
 }
 

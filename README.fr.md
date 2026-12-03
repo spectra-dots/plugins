@@ -6,7 +6,7 @@ Plugins Noctalia v5 (Luau) pour [spectra-dots](https://github.com/spectra-dots/s
 
 | Plugin | Contenu |
 |---|---|
-| `spectra-dots/spectra-dots` | centre de contrôle Spectra : bouton de barre (molette = disposition), fenêtre avec disposition du workspace, variante de palette, thème, profil de raccourcis, emplacements des menus et snippets ; fournisseur du lanceur `/s` pour les snippets |
+| `spectra-dots/spectra-dots` | centre de contrôle Spectra : bouton de barre (molette = disposition), fenêtre avec disposition du workspace, variante de palette, thème, profil de raccourcis, emplacements des menus, couleurs des applis et snippets ; fournisseur du lanceur `/s` pour les snippets |
 
 ## Utilisation
 

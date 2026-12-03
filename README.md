@@ -6,7 +6,7 @@ Noctalia v5 plugins (Luau) for [spectra-dots](https://github.com/spectra-dots/sp
 
 | Plugin | Content |
 |---|---|
-| `spectra-dots/spectra-dots` | Spectra control center: bar button (scroll = layout), window with workspace layout, palette variant, theme, keymap profile, key menu slots and snippets; launcher provider `/s` for snippets |
+| `spectra-dots/spectra-dots` | Spectra control center: bar button (scroll = layout), window with workspace layout, palette variant, theme, keymap profile, key menu slots, app theming and snippets; launcher provider `/s` for snippets |
 
 ## Use
 
